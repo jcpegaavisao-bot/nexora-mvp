@@ -1,0 +1,129 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEXORA — MVP</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#0b2340;--green:#0e9f6e;--bg:#eef3f7;--card:#fff;--mut:#5b6b7a;--red:#c0392b}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial;background:var(--bg);color:#14212e}
+header{background:linear-gradient(120deg,var(--navy),#0d4d3a);color:#fff;padding:22px}header h1{margin:0;letter-spacing:2px}header p{margin:4px 0 0;opacity:.92}
+main{max-width:1050px;margin:auto;padding:16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.card{background:var(--card);border-radius:14px;padding:16px;box-shadow:0 2px 10px #0001;margin-bottom:12px}.card small{color:var(--mut)}.big{font-size:28px;font-weight:800;margin-top:4px}
+.pos{color:var(--green)}.neg{color:var(--red)}h2{margin:4px 0 12px;font-size:19px}
+input,select,button{padding:11px;border:1px solid #cbd6df;border-radius:9px;font-size:15px;width:100%}button{background:var(--green);color:#fff;border:0;font-weight:700;cursor:pointer}
+button.sec{background:#e7eef4;color:#14212e}form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid #e5ebf0;text-align:left}
+.badge{background:#fff3cd;border-radius:20px;padding:3px 9px;font-size:12px}.note{color:var(--mut);font-size:13px}.hide{display:none}
+</style></head><body>
+<header><h1>NEXORA</h1><p>Inteligência para organizar, proteger e desenvolver seu negócio.</p>
+<p class="note" style="color:#d7e6ef">MVP em teste no banco dev — use empresa de teste, não dados reais de cliente ainda.</p></header>
+<main>
+<section class="card" id="authCard"><h2>Entrar ou criar conta</h2>
+<form id="authForm"><input id="email" type="email" placeholder="Seu e-mail" required>
+<input id="senha" type="password" placeholder="Sua senha" required minlength="6">
+<button>Entrar</button><button type="button" class="sec" id="btnCadastro">Criar conta</button><button type="button" class="sec" id="btnEsqueci">Esqueci a senha</button></form>
+<p class="note" id="authMsg"></p></section>
+
+<section class="card hide" id="empresaCard"><h2>Sua empresa</h2>
+<form id="empresaForm"><input id="empNome" placeholder="Nome da empresa (ex.: Mercado Teste)" required>
+<select id="empTipo"><option value="mercado">Mercado</option><option value="loja">Loja</option><option value="restaurante">Restaurante</option><option value="outro">Outro</option></select>
+<select id="empRegime"><option value="simples">Simples Nacional</option><option value="mei">MEI</option><option value="presumido">Lucro Presumido</option><option value="real">Lucro Real</option><option value="outro">Outro / não sei</option></select>
+<button>Cadastrar empresa</button></form>
+<p id="empMsg" style="font-weight:700"></p>
+<label class="note">Empresa ativa</label><select id="empAtiva"></select>
+<p><button class="sec" id="btnSair" style="width:auto;padding:9px 18px">Sair</button></p></section>
+
+<div id="painel" class="hide">
+<section class="grid" id="cards"></section>
+<section class="card"><h2>Projeção de caixa</h2><div class="grid" id="proj"></div>
+<p class="note">Saldo quitado + recebimentos pendentes − pagamentos pendentes que vencem no período.</p><div id="alert"></div></section>
+<section class="card"><h2>Lançar receita ou despesa</h2>
+<form id="f"><select id="tipo"><option value="receita">Receita</option><option value="despesa">Despesa</option></select>
+<input id="desc" placeholder="Descrição (ex.: fornecedor)" required><input id="valor" type="number" min="0.01" step="0.01" placeholder="Valor R$" required>
+<input id="venc" type="date" required><select id="status"><option value="pendente">Pendente</option><option value="quitado">Pago/Recebido</option></select>
+<select id="forma"><option value="pix">Pix</option><option value="cartao">Cartão</option><option value="dinheiro">Dinheiro</option><option value="boleto">Boleto</option><option value="outro">Outro</option></select>
+<button>Adicionar lançamento</button></form><p class="note" id="lancMsg"></p></section>
+<section class="card"><h2>Lançamentos</h2><div style="overflow:auto"><table><thead><tr><th>Descrição</th><th>Tipo</th><th>Valor</th><th>Vencimento</th><th>Status</th><th>Forma</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<section class="card"><h2>Simulador de split payment <span class="badge">estimativa</span></h2>
+<form id="sim"><input id="vendas" type="number" min="0" step="0.01" placeholder="Vendas do mês R$" required>
+<input id="pct" type="number" min="0" max="100" step="0.01" placeholder="% retido (premissa sua)" required>
+<button>Simular</button></form><p id="simOut" class="note">Informe o percentual como premissa. A NEXORA não inventa alíquota: regra oficial entra com fonte e vigência.</p></section>
+<section class="card"><h2>Documentos e calendário fiscal</h2><p class="note">Próxima etapa do MVP: notas, comprovantes Pix, DAS e explicador CBS/IBS com fonte oficial.</p></section>
+</div>
+</main>
+<script>
+const sb=supabase.createClient('https://fycskmyynzsbxiinhlbm.supabase.co','sb_publishable_6coFMHTqrRQPFU_uNnyeow_aBNXO348');
+const db=()=>sb.schema('nexora');
+let empresas=[],lanc=[];
+const $=id=>document.getElementById(id);
+const fmt=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+async function sessao(){
+ const {data}=await sb.auth.getSession();
+ const logado=!!data.session;
+ $('authCard').classList.toggle('hide',logado);
+ $('empresaCard').classList.toggle('hide',!logado);
+ if(logado) await carregarEmpresas(); else $('painel').classList.add('hide');
+}
+$('authForm').onsubmit=async e=>{e.preventDefault();
+ const {error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('senha').value});
+ $('authMsg').textContent=error?('Não entrou: e-mail ou senha não conferem nesta conta. Use Esqueci a senha.'):'Entrou!';
+ if(!error)sessao();};
+$('btnCadastro').onclick=async()=>{
+ const {data,error}=await sb.auth.signUp({email:$('email').value,password:$('senha').value});
+ $('authMsg').textContent=error?('Não cadastrou: '+error.message):(data.session?'Conta criada e logada!':'Conta criada. Confirme pelo e-mail e depois entre.');
+ if(data.session)sessao();};
+$('btnEsqueci').onclick=async()=>{
+ const {error}=await sb.auth.resetPasswordForEmail($('email').value);
+ $('authMsg').textContent=error?('Erro: '+error.message):'Enviamos link de nova senha pro teu e-mail. Abre lá e define a senha.';};
+$('btnSair').onclick=async()=>{await sb.auth.signOut();sessao();};
+async function carregarEmpresas(){
+ const {data,error}=await db().from('empresas').select('*').order('criado_em');
+ if(error){$('empMsg').textContent='Erro: '+error.message;return;}
+ empresas=data||[];
+ $('empAtiva').innerHTML=empresas.map(e=>`<option value="${e.id}">${e.nome}</option>`).join('');
+ $('painel').classList.toggle('hide',!empresas.length);
+ if(empresas.length)await carregarLanc();
+}
+$('empresaForm').onsubmit=async e=>{e.preventDefault();
+ $('empMsg').textContent='Cadastrando empresa, aguarda...';
+ const {data:user}=await sb.auth.getUser();
+ if(!user.user){$('empMsg').textContent='Sessão caiu. Sai e entra de novo.';return;}
+ const {data,error}=await db().from('empresas').insert({nome:$('empNome').value,tipo:$('empTipo').value,regime_tributario:$('empRegime').value,criado_por:user.user.id}).select().single();
+ if(error){$('empMsg').textContent='Erro: '+error.message;return;}
+ const v=await db().from('usuarios_empresa').insert({empresa_id:data.id,usuario_id:user.user.id,papel:'dono'});
+ $('empMsg').textContent=v.error?('Empresa criada, vínculo falhou: '+v.error.message):'Empresa cadastrada!';
+ carregarEmpresas();};
+$('empAtiva').onchange=carregarLanc;
+async function carregarLanc(){
+ const emp=$('empAtiva').value; if(!emp)return;
+ const {data,error}=await db().from('lancamentos').select('*').eq('empresa_id',emp).order('data_vencimento');
+ if(error){$('lancMsg').textContent='Erro: '+error.message;return;}
+ lanc=data||[];render();
+}
+function render(){
+ const quit=lanc.filter(l=>l.status==='quitado');
+ const saldo=quit.reduce((s,l)=>s+(l.tipo==='receita'?l.valor_centavos:-l.valor_centavos),0);
+ const rec=lanc.filter(l=>l.status==='pendente'&&l.tipo==='receita').reduce((s,l)=>s+l.valor_centavos,0);
+ const pag=lanc.filter(l=>l.status==='pendente'&&l.tipo==='despesa').reduce((s,l)=>s+l.valor_centavos,0);
+ $('cards').innerHTML=[['Saldo de caixa',saldo],['A receber',rec],['A pagar',pag],['Capital de giro (saldo + a receber − a pagar)',saldo+rec-pag]]
+  .map(([t,v])=>`<div class="card"><small>${t}</small><div class="big ${v<0?'neg':'pos'}">${fmt(v)}</div></div>`).join('');
+ const hoje=new Date();hoje.setHours(0,0,0,0);
+ $('proj').innerHTML=[30,60,90].map(d=>{
+  const limite=new Date(hoje);limite.setDate(limite.getDate()+d);
+  const delta=lanc.filter(l=>l.status==='pendente'&&new Date(l.data_vencimento+'T00:00')<=limite)
+   .reduce((s,l)=>s+(l.tipo==='receita'?l.valor_centavos:-l.valor_centavos),0);
+  const v=saldo+delta;
+  return `<div class="card"><small>Em ${d} dias</small><div class="big ${v<0?'neg':'pos'}">${fmt(v)}</div></div>`;}).join('');
+ $('alert').innerHTML=(saldo+rec-pag)<0?'<p class="neg"><b>Alerta:</b> o caixa projetado fica negativo. Reveja pagamentos e recebimentos.</p>':'<p class="pos">Caixa projetado positivo no período.</p>';
+ $('rows').innerHTML=lanc.map(l=>`<tr><td>${l.descricao}</td><td>${l.tipo}</td><td>${fmt(l.valor_centavos)}</td><td>${l.data_vencimento.split('-').reverse().join('/')}</td><td>${l.status}</td><td>${l.forma||''}</td><td><button class="sec" onclick="apagar('${l.id}')">Excluir</button></td></tr>`).join('')||'<tr><td colspan="7">Nenhum lançamento ainda.</td></tr>';
+}
+window.apagar=async id=>{await db().from('lancamentos').delete().eq('id',id);carregarLanc();};
+$('f').onsubmit=async e=>{e.preventDefault();
+ const status=$('status').value;
+ const {error}=await db().from('lancamentos').insert({empresa_id:$('empAtiva').value,tipo:$('tipo').value,descricao:$('desc').value,
+  valor_centavos:Math.round(parseFloat($('valor').value)*100),data_vencimento:$('venc').value,status,
+  data_pagamento_recebimento:status==='quitado'?new Date().toISOString().slice(0,10):null,forma:$('forma').value});
+ $('lancMsg').textContent=error?('Erro: '+error.message):'Lançamento salvo no banco!';
+ if(!error){e.target.reset();carregarLanc();}};
+$('sim').onsubmit=e=>{e.preventDefault();
+ const v=parseFloat($('vendas').value),p=parseFloat($('pct').value),ret=v*p/100;
+ $('simOut').innerHTML=`Com a premissa de <b>${p}%</b>: retenção estimada de <b>${fmt(Math.round(ret*100))}</b> e recebimento de <b>${fmt(Math.round((v-ret)*100))}</b>. Estimativa com premissa informada por você, não é apuração oficial.`;};
+sessao();
+</script></body></html>
