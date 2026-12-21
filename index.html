@@ -1,18 +1,5 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEXORA — MVP</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
-async function carregarDocs(){if(!empresaAtual)return;
- const {data}=await db().from('documentos').select('*').eq('empresa_id',empresaAtual).order('criado_em',{ascending:false});
- $('docLista').innerHTML=(data||[]).map(d=>`<p>${d.tipo} — ${d.nome_arquivo} <button class="sec" onclick="abrirDoc('${d.caminho_armazenamento}')">Abrir</button></p>`).join('')||'<p class="note">Nenhum documento ainda.</p>';}
-window.abrirDoc=async caminho=>{const {data,error}=await sb.storage.from('nexora-documentos').createSignedUrl(caminho,300);
- if(error){alert('Erro: '+error.message);return;} window.open(data.signedUrl,'_blank');};
-$('docForm').onsubmit=async e=>{e.preventDefault();if(!empresaAtual){$('docMsg').textContent='Cadastra a empresa primeiro.';return;}
- const f=$('docArquivo').files[0];if(!f)return;$('docMsg').textContent='Enviando documento...';
- const caminho=empresaAtual+'/'+Date.now()+'-'+f.name;
- const up=await sb.storage.from('nexora-documentos').upload(caminho,f);
- if(up.error){$('docMsg').textContent='Erro no envio: '+up.error.message;return;}
- const {error}=await db().from('documentos').insert({empresa_id:empresaAtual,tipo:$('docTipo').value,nome_arquivo:f.name,caminho_armazenamento:caminho});
- $('docMsg').textContent=error?('Erro ao registrar: '+error.message):'Documento salvo na área privada da empresa.';
- carregarDocs();};
 </script>
 <style>
 :root{--navy:#0b2340;--green:#0e9f6e;--bg:#eef3f7;--card:#fff;--mut:#5b6b7a;--red:#c0392b}
