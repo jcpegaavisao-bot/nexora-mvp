@@ -52,7 +52,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;borde
 <input id="docArquivo" type="file" required>
 </div><button>Enviar documento</button><p id="docMsg" style="font-weight:700"></p></form>
 <div id="docLista"></div>
-<p class="note">Arquivos ficam em área privada da empresa. Calendário fiscal/DAS é a próxima etapa.</p></section>
+<p class="note">Arquivos ficam em área privada da empresa.</p></section> <section class="card"><h2>Calendário fiscal</h2> <form id="obForm"><div class="grid"> <input id="obTitulo" placeholder="Ex.: DAS do mês" required> <input id="obVenc" type="date" required> <input id="obValor" type="number" step="0.01" min="0" placeholder="Valor (opcional)"> </div><button>Cadastrar obrigação</button><p id="obMsg" style="font-weight:700"></p></form> <div id="obLista"></div> <p class="note">Vencimento cadastrado por você. A NEXORA não inventa data de DAS nem faz apuração oficial.</p></section>
 </div>
 </main>
 <script>
@@ -86,7 +86,7 @@ async function carregarEmpresas(){
  empresas=data||[];
  $('empAtiva').innerHTML=empresas.map(e=>`<option value="${e.id}">${e.nome}</option>`).join('');
  $('painel').classList.toggle('hide',!empresas.length);
- if(empresas.length)await carregarLanc();
+ if(empresas.length){await carregarLanc();await carregarDocs();await carregarObs();}
 }
 $('empresaForm').onsubmit=async e=>{e.preventDefault();
  $('empMsg').textContent='Cadastrando empresa, aguarda...';
@@ -97,7 +97,7 @@ $('empresaForm').onsubmit=async e=>{e.preventDefault();
  const v=await db().from('usuarios_empresa').insert({empresa_id:data.id,usuario_id:user.user.id,papel:'dono'});
  $('empMsg').textContent=v.error?('Empresa criada, vínculo falhou: '+v.error.message):'Empresa cadastrada!';
  carregarEmpresas();};
-$('empAtiva').onchange=carregarLanc;
+$('empAtiva').onchange=()=>{carregarLanc();carregarDocs();carregarObs();};
 async function carregarLanc(){
  const emp=$('empAtiva').value; if(!emp)return;
  const {data,error}=await db().from('lancamentos').select('*').eq('empresa_id',emp).order('data_vencimento');
@@ -134,17 +134,17 @@ $('sim').onsubmit=e=>{e.preventDefault();
  $('simOut').innerHTML=`Com a premissa de <b>${p}%</b>: retenção estimada de <b>${fmt(Math.round(ret*100))}</b> e recebimento de <b>${fmt(Math.round((v-ret)*100))}</b>. Estimativa com premissa informada por você, não é apuração oficial.`;};
 sessao();
 
-async function carregarDocs(){if(!empresaAtual)return;
- const {data}=await db().from('documentos').select('*').eq('empresa_id',empresaAtual).order('criado_em',{ascending:false});
+async function carregarDocs(){if(!$('empAtiva').value)return;
+ const {data}=await db().from('documentos').select('*').eq('empresa_id',$('empAtiva').value).order('criado_em',{ascending:false});
  $('docLista').innerHTML=(data||[]).map(d=>`<p>${d.tipo} — ${d.nome_arquivo} <button class="sec" onclick="abrirDoc('${d.caminho_armazenamento}')">Abrir</button></p>`).join('')||'<p class="note">Nenhum documento ainda.</p>';}
 window.abrirDoc=async caminho=>{const {data,error}=await sb.storage.from('nexora-documentos').createSignedUrl(caminho,300);
  if(error){alert('Erro: '+error.message);return;} window.open(data.signedUrl,'_blank');};
-$('docForm').onsubmit=async e=>{e.preventDefault();if(!empresaAtual){$('docMsg').textContent='Cadastra a empresa primeiro.';return;}
+$('docForm').onsubmit=async e=>{e.preventDefault();if(!$('empAtiva').value){$('docMsg').textContent='Cadastra a empresa primeiro.';return;}
  const f=$('docArquivo').files[0];if(!f)return;$('docMsg').textContent='Enviando documento...';
- const caminho=empresaAtual+'/'+Date.now()+'-'+f.name;
+ const caminho=$('empAtiva').value+'/'+Date.now()+'-'+f.name;
  const up=await sb.storage.from('nexora-documentos').upload(caminho,f);
  if(up.error){$('docMsg').textContent='Erro no envio: '+up.error.message;return;}
- const {error}=await db().from('documentos').insert({empresa_id:empresaAtual,tipo:$('docTipo').value,nome_arquivo:f.name,caminho_armazenamento:caminho});
+ const {error}=await db().from('documentos').insert({empresa_id:$('empAtiva').value,tipo:$('docTipo').value,nome_arquivo:f.name,caminho_armazenamento:caminho});
  $('docMsg').textContent=error?('Erro ao registrar: '+error.message):'Documento salvo na área privada da empresa.';
  carregarDocs();};
-</script></body></html>
+async function carregarObs(){if(!$('empAtiva').value)return;  const {data}=await db().from('obrigacoes').select('*').eq('empresa_id',$('empAtiva').value).order('vencimento');  const hoje=new Date();hoje.setHours(0,0,0,0);  $('obLista').innerHTML=(data||[]).map(o=>{const d=new Date(o.vencimento+'T12:00');const dias=Math.round((d-hoje)/86400000);  const aviso=o.status==='pago'?'pago':dias<0?('vencida há '+(-dias)+' dia(s)'):dias===0?'vence hoje':'vence em '+dias+' dia(s)';  return `<p><b>${o.titulo}</b> — ${d.toLocaleDateString('pt-BR')}${o.valor_centavos?' — '+fmt(o.valor_centavos):''} — ${aviso} ${o.status!=='pago'?`<button class="sec" onclick="pagarOb('${o.id}')">Marcar pago</button>`:''}</p>`;}).join('')||'<p class="note">Nenhuma obrigação cadastrada.</p>';} window.pagarOb=async id=>{await db().from('obrigacoes').update({status:'pago'}).eq('id',id);carregarObs();}; $('obForm').onsubmit=async e=>{e.preventDefault();if(!$('empAtiva').value){$('obMsg').textContent='Cadastra a empresa primeiro.';return;}  const v=$('obValor').value;const {error}=await db().from('obrigacoes').insert({empresa_id:$('empAtiva').value,titulo:$('obTitulo').value,vencimento:$('obVenc').value,valor_centavos:v?Math.round(parseFloat(v)*100):null});  $('obMsg').textContent=error?('Erro: '+error.message):'Obrigação cadastrada.';carregarObs();}; </script></body></html>
