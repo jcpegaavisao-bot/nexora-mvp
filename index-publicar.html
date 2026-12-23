@@ -1,0 +1,367 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEXORA — MVP</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+</script>
+<style>
+:root{--navy:#0b2340;--green:#0e9f6e;--bg:#eef3f7;--card:#fff;--mut:#5b6b7a;--red:#c0392b}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial;background:var(--bg);color:#14212e}
+header{background:linear-gradient(120deg,var(--navy),#0d4d3a);color:#fff;padding:22px}header h1{margin:0;letter-spacing:2px}header p{margin:4px 0 0;opacity:.92}
+main{max-width:1050px;margin:auto;padding:16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.card{background:var(--card);border-radius:14px;padding:16px;box-shadow:0 2px 10px #0001;margin-bottom:12px}.card small{color:var(--mut)}.big{font-size:28px;font-weight:800;margin-top:4px}
+.pos{color:var(--green)}.neg{color:var(--red)}h2{margin:4px 0 12px;font-size:19px}
+input,select,button{padding:11px;border:1px solid #cbd6df;border-radius:9px;font-size:15px;width:100%}button{background:var(--green);color:#fff;border:0;font-weight:700;cursor:pointer}
+button.sec{background:#e7eef4;color:#14212e}form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid #e5ebf0;text-align:left}
+.badge{background:#fff3cd;border-radius:20px;padding:3px 9px;font-size:12px}.note{color:var(--mut);font-size:13px}.hide{display:none}
+</style></head><body>
+<header><h1>NEXORA</h1><p>Inteligência para organizar, proteger e desenvolver seu negócio.</p>
+<p class="note" style="color:#d7e6ef">MVP em teste no banco dev — use empresa de teste, não dados reais de cliente ainda.</p></header>
+<main>
+<section class="card" id="authCard"><h2>Entrar ou criar conta</h2>
+<form id="authForm"><input id="email" type="email" placeholder="Seu e-mail" required>
+<input id="senha" type="password" placeholder="Sua senha" required minlength="6">
+<button>Entrar</button><button type="button" class="sec" id="btnCadastro">Criar conta</button><button type="button" class="sec" id="btnEsqueci">Esqueci a senha</button></form>
+<p class="note" id="authMsg"></p></section>
+
+<section class="card hide" id="recoveryCard"><h2>Definir nova senha</h2>
+<form id="recoveryForm"><input id="novaSenha" type="password" placeholder="Nova senha (mín. 6)" required minlength="6">
+<input id="novaSenha2" type="password" placeholder="Repete a nova senha" required minlength="6">
+<button>Salvar nova senha</button></form>
+<p class="note" id="recoveryMsg"></p></section>
+
+<section class="card hide" id="conviteCard"><h2>Convite de contador</h2>
+<p id="conviteInfo">Você recebeu um convite para acompanhar uma empresa na NEXORA como contador (somente leitura).</p>
+<p><button id="btnAceitarConvite" style="width:auto;padding:11px 22px">Aceitar convite</button></p>
+<p class="note" id="conviteAceiteMsg"></p></section>
+
+<section class="card hide" id="empresaCard"><h2>Sua empresa</h2>
+<form id="empresaForm"><input id="empNome" placeholder="Nome da empresa (ex.: Mercado Teste)" required>
+<select id="empTipo"><option value="mercado">Mercado</option><option value="loja">Loja</option><option value="restaurante">Restaurante</option><option value="outro">Outro</option></select>
+<select id="empRegime"><option value="simples">Simples Nacional</option><option value="mei">MEI</option><option value="presumido">Lucro Presumido</option><option value="real">Lucro Real</option><option value="outro">Outro / não sei</option></select>
+<button>Cadastrar empresa</button></form>
+<p id="empMsg" style="font-weight:700"></p>
+<label class="note">Empresa ativa</label><select id="empAtiva"></select>
+<p><button class="sec" id="btnSair" style="width:auto;padding:9px 18px">Sair</button></p></section>
+
+<div id="painel" class="hide">
+<section class="card hide" id="readonlyCard"><h2>Acesso de contador: somente leitura</h2>
+<p class="note">Você acompanha painel, lançamentos, documentos e calendário fiscal desta empresa. Lançar, editar e apagar fica com o dono. A trava vale no banco, não só na tela.</p></section>
+<section class="grid" id="cards"></section>
+<section class="card"><h2>Projeção de caixa</h2><div class="grid" id="proj"></div>
+<p class="note">Saldo quitado + recebimentos pendentes − pagamentos pendentes que vencem no período.</p><div id="alert"></div></section>
+<section class="card"><h2>Lançar receita ou despesa</h2>
+<form id="f"><select id="tipo"><option value="receita">Receita</option><option value="despesa">Despesa</option></select>
+<input id="desc" placeholder="Descrição (ex.: fornecedor)" required><input id="valor" type="number" min="0.01" step="0.01" placeholder="Valor R$" required>
+<input id="venc" type="date" required><select id="status"><option value="pendente">Pendente</option><option value="quitado">Pago/Recebido</option></select>
+<select id="forma"><option value="comprovante">Pix</option><option value="cartao">Cartão</option><option value="dinheiro">Dinheiro</option><option value="boleto">Boleto</option><option value="outro">Outro</option></select>
+<button>Adicionar lançamento</button></form><p class="note" id="lancMsg"></p></section>
+<section class="card"><h2>Lançamentos</h2><div style="overflow:auto"><table><thead><tr><th>Descrição</th><th>Tipo</th><th>Valor</th><th>Vencimento</th><th>Status</th><th>Forma</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<section class="card"><h2>Simulador de split payment <span class="badge">estimativa</span></h2>
+<form id="sim"><input id="vendas" type="number" min="0" step="0.01" placeholder="Vendas do mês R$" required>
+<input id="pct" type="number" min="0" max="100" step="0.01" placeholder="% retido (premissa sua)" required>
+<button>Simular</button></form><p id="simOut" class="note">Informe o percentual como premissa. A NEXORA não inventa alíquota: regra oficial entra com fonte e vigência.</p></section>
+<section class="card"><h2>CBS e IBS: o que muda no seu mercado?</h2>
+<p>A partir de <b>1º de janeiro de 2027</b>, a <b>CBS</b> (tributo federal) entra no lugar do <b>PIS e da Cofins</b>. O <b>IBS</b> (estados e municípios) começa bem pequeno em 2027 e 2028 e cresce aos poucos, enquanto ICMS e ISS diminuem de 2029 a 2032. Em 2033, o modelo novo fica completo.</p>
+<p>Não é “mais um imposto por cima de tudo”: a CBS ocupa o lugar de tributos que já estavam embutidos nos preços. Quanto cada produto paga depende do produto, do regime da empresa e dos créditos das compras.</p>
+<h3>Os números oficiais de 2027</h3>
+<ul>
+<li><b>CBS-padrão em 2027: 10,4%</b> (referência de 10,5% menos 0,1 ponto em 2027 e 2028).</li>
+<li><b>IBS em 2027 e 2028: 0,1%</b> no total.</li>
+<li><b>Alimentos da Cesta Básica Nacional: alíquota zero</b> de CBS e IBS, conforme a lista da lei, produto por produto. Arroz e feijão estão incluídos, segundo a Receita.</li>
+<li>Alguns itens têm alíquota reduzida. Por isso, a NEXORA <b>não aplica 10,4% em tudo</b>.</li>
+</ul>
+<p class="note">Exemplo só de conta, não é preço final: venda de R$ 100,00 na alíquota-padrão, regime regular e antes de créditos e reduções = R$ 10,40 de CBS e R$ 0,10 de IBS. Cesta básica = zero. Simples dentro do DAS = outra conta. Confira cada produto com seu contador.</p>
+<h3>MEI ou Simples Nacional?</h3>
+<ul>
+<li><b>MEI:</b> continua pagando valor fixo mensal no DAS.</li>
+<li><b>Simples Nacional:</b> pode manter CBS e IBS <b>dentro do DAS</b> ou optar pelo <b>regime regular, fora do DAS</b> (Simples híbrido). Muda crédito, preço e caixa — decisão com contador, nos prazos oficiais.</li>
+</ul>
+<h3>Crédito: nota de compra importa</h3>
+<p>No regime regular, tributo pago nas compras pode virar <b>crédito</b> para abater do tributo das vendas. Nota de fornecedor guardada e produto bem classificado valem dinheiro. Quem valida crédito e classificação é o contador.</p>
+<h3>Split payment</h3>
+<p>Quando o cliente paga por Pix, cartão, boleto ou TED, a parte do tributo pode ser separada automaticamente e ir direto ao fisco; você recebe o restante. <b>Não há data única nem aplicação universal</b>: implantação escalonada. Por isso, no simulador acima o percentual é <b>premissa que você informa</b> — estimativa, não retenção oficial sobre todas as vendas.</p>
+<h3>Linha do tempo</h3>
+<table><tr><th>Quando</th><th>O que acontece</th></tr>
+<tr><td>2026</td><td>Teste: CBS 0,9% e IBS 0,1%.</td></tr>
+<tr><td>1º/01/2027</td><td>CBS começa; PIS/Cofins acabam; IBS 0,1%.</td></tr>
+<tr><td>2029–2032</td><td>IBS sobe aos poucos; ICMS/ISS diminuem.</td></tr>
+<tr><td>2033</td><td>ICMS e ISS acabam; CBS + IBS completo.</td></tr></table>
+<h3>O que fazer agora</h3>
+<ol>
+<li>Confirmar regime com o contador.</li>
+<li>Revisar produtos: cesta básica, redução ou alíquota-padrão.</li>
+<li>Guardar nota de toda compra.</li>
+<li>Simular caixa 30/60/90 com premissa declarada.</li>
+<li>Não cair em golpe: CBS não é imposto sobre Pix nem salário.</li>
+</ol>
+<p class="note"><b>Limites:</b> explicar e simular com premissas. Não é apuração oficial, não substitui contador e não promete economia. Nem toda movimentação Pix é venda.</p>
+<p class="note">Fontes oficiais consultadas em 23/12/2026: <a href="https://www.gov.br/fazenda/pt-br/assuntos/noticias/2026/dezembro/cartilha-da-receita-federal-tira-duvidas-sobre-a-cbs-e-desmonta-boatos-sobre-a-reforma-tributaria" target="_blank" rel="noopener">Cartilha CBS — Receita/Fazenda (18/12/2026)</a>; <a href="https://www.gov.br/fazenda/pt-br/acesso-a-informacao/acoes-e-programas/reforma-tributaria/perguntas-e-respostas/como-sera-a-transicao-para" target="_blank" rel="noopener">Transição — Fazenda</a>; <a href="https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/agosto/cgsn-atualiza-regras-do-simples-nacional-para-adequacao-a-reforma-tributaria-do-consumo" target="_blank" rel="noopener">Simples Nacional — Receita</a>. Base: EC 132/2023 e LC 214/2025.</p>
+</section>
+<section class="card"><h2>Documentos</h2>
+<form id="docForm"><div class="grid">
+<select id="docTipo"><option value="nota">Nota fiscal</option><option value="comprovante">Comprovante Pix</option><option value="contrato">Contrato</option><option value="outro">Outro</option></select>
+<input id="docArquivo" type="file" required>
+</div><button>Enviar documento</button><p id="docMsg" style="font-weight:700"></p></form>
+<div id="docLista"></div>
+<p class="note">Arquivos ficam em área privada da empresa.</p></section>
+<section class="card"><h2>Calendário fiscal</h2>
+<form id="obForm"><div class="grid">
+<input id="obTitulo" placeholder="Ex.: DAS do mês" required>
+<input id="obVenc" type="date" required>
+<input id="obValor" type="number" step="0.01" min="0" placeholder="Valor (opcional)">
+</div><button>Cadastrar obrigação</button><p id="obMsg" style="font-weight:700"></p></form>
+<div id="obLista"></div>
+<p class="note">Vencimento cadastrado por você. A NEXORA não inventa data de DAS nem faz apuração oficial.</p></section>
+<section class="card hide" id="contadorCard"><h2>Compartilhar com contador</h2>
+<p class="note">O contador entra <b>somente leitura</b>: vê painel, lançamentos, documentos e calendário, mas não lança, não edita e não apaga. Você pode remover o acesso quando quiser.</p>
+<form id="conviteForm"><input id="conviteEmail" type="email" placeholder="E-mail do contador" required>
+<button>Gerar convite</button></form>
+<p class="note" id="conviteMsg"></p>
+<div id="conviteLinkBox" class="hide"><label class="note">Link do convite (válido por 7 dias, uso único). Manda pro contador pelo teu WhatsApp ou e-mail:</label>
+<input id="conviteLink" readonly>
+<p><button type="button" class="sec" id="btnCopiarConvite" style="width:auto;padding:9px 18px">Copiar link</button></p></div>
+<h3>Quem tem acesso</h3><div id="membrosLista"></div>
+<h3>Convites pendentes</h3><div id="convitesLista"></div>
+<p class="note">Quem tiver o link precisa entrar com o e-mail convidado. Por isso a validade é curta e o uso é único.</p></section>
+</div>
+</main>
+<script>
+const sb=supabase.createClient('https://fycskmyynzsbxiinhlbm.supabase.co','sb_publishable_6coFMHTqrRQPFU_uNnyeow_aBNXO348');
+const db=()=>sb.schema('nexora');
+let empresas=[],lanc=[],meuPapel=null,meuId=null;
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const fmt=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+let emRecovery=/type=recovery/.test(location.hash)||/[?&]type=recovery/.test(location.search);
+function mostrarRecovery(){
+ emRecovery=true;
+ $('authCard').classList.add('hide');
+ $('empresaCard').classList.add('hide');
+ $('painel').classList.add('hide');
+ $('recoveryCard').classList.remove('hide');
+ $('recoveryMsg').textContent='Link de recuperação reconhecido. Define tua nova senha.';
+}
+sb.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY')mostrarRecovery();});
+$('recoveryForm').onsubmit=async e=>{e.preventDefault();
+ if($('novaSenha').value!==$('novaSenha2').value){$('recoveryMsg').textContent='As senhas não conferem. Digita igual nas duas.';return;}
+ $('recoveryMsg').textContent='Salvando nova senha...';
+ const {error}=await sb.auth.updateUser({password:$('novaSenha').value});
+ if(error){$('recoveryMsg').textContent='Não salvou: '+error.message;return;}
+ emRecovery=false;
+ history.replaceState(null,'',location.pathname);
+ $('recoveryCard').classList.add('hide');
+ $('authMsg').textContent='Senha nova salva! Já estás dentro.';
+ sessao();};
+async function sessao(){
+ if(emRecovery){mostrarRecovery();return;}
+ const {data}=await sb.auth.getSession();
+ const logado=!!data.session;
+ $('authCard').classList.toggle('hide',logado);
+ $('empresaCard').classList.toggle('hide',!logado);
+ if(logado) await carregarEmpresas(); else $('painel').classList.add('hide');
+ verificarConvite(logado);
+}
+$('authForm').onsubmit=async e=>{e.preventDefault();
+ const {error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('senha').value});
+ $('authMsg').textContent=error?('Não entrou: e-mail ou senha não conferem nesta conta. Use Esqueci a senha.'):'Entrou!';
+ if(!error)sessao();};
+$('btnCadastro').onclick=async()=>{
+ const {data,error}=await sb.auth.signUp({email:$('email').value,password:$('senha').value});
+ $('authMsg').textContent=error?('Não cadastrou: '+error.message):(data.session?'Conta criada e logada!':'Conta criada. Confirme pelo e-mail e depois entre.');
+ if(data.session)sessao();};
+$('btnEsqueci').onclick=async()=>{
+ const {error}=await sb.auth.resetPasswordForEmail($('email').value,{redirectTo:location.origin+location.pathname});
+ $('authMsg').textContent=error?('Erro: '+error.message):'Enviamos link de nova senha pro teu e-mail. Abre lá e define a senha.';};
+$('btnSair').onclick=async()=>{await sb.auth.signOut();sessao();};
+async function carregarEmpresas(preferida){
+ const {data,error}=await db().from('empresas').select('*').order('criado_em');
+ if(error){$('empMsg').textContent='Erro: '+error.message;return;}
+ empresas=data||[];
+ const atual=preferida||$('empAtiva').value;
+ $('empAtiva').innerHTML=empresas.map(e=>`<option value="${e.id}">${esc(e.nome)}</option>`).join('');
+ if(atual&&empresas.some(e=>e.id===atual))$('empAtiva').value=atual;
+ $('painel').classList.toggle('hide',!empresas.length);
+ if(empresas.length)await carregarTudo();
+}
+async function carregarTudo(){
+ await carregarPapel();
+ await carregarLanc();await carregarDocs();await carregarObs();
+ if(meuPapel==='dono')await carregarContador();
+}
+async function carregarPapel(){
+ meuPapel=null;
+ const {data:user}=await sb.auth.getUser();
+ meuId=user.user?user.user.id:null;
+ if(meuId&&$('empAtiva').value){
+  const {data}=await db().from('usuarios_empresa').select('papel,ativo')
+   .eq('empresa_id',$('empAtiva').value).eq('usuario_id',meuId).maybeSingle();
+  if(data&&data.ativo)meuPapel=data.papel;
+ }
+ const contador=meuPapel==='contador';
+ $('readonlyCard').classList.toggle('hide',!contador);
+ $('f').classList.toggle('hide',contador);
+ $('docForm').classList.toggle('hide',contador);
+ $('obForm').classList.toggle('hide',contador);
+ $('contadorCard').classList.toggle('hide',meuPapel!=='dono');
+}
+$('empresaForm').onsubmit=async e=>{e.preventDefault();
+ $('empMsg').textContent='Cadastrando empresa, aguarda...';
+ const {data:user}=await sb.auth.getUser();
+ if(!user.user){$('empMsg').textContent='Sessão caiu. Sai e entra de novo.';return;}
+ const {data,error}=await db().from('empresas').insert({nome:$('empNome').value,tipo:$('empTipo').value,regime_tributario:$('empRegime').value,criado_por:user.user.id}).select().single();
+ if(error){$('empMsg').textContent='Erro: '+error.message;return;}
+ const v=await db().from('usuarios_empresa').insert({empresa_id:data.id,usuario_id:user.user.id,papel:'dono'});
+ $('empMsg').textContent=v.error?('Empresa criada, vínculo falhou: '+v.error.message):'Empresa cadastrada!';
+ carregarEmpresas();};
+$('empAtiva').onchange=()=>{carregarTudo();};
+async function carregarLanc(){
+ const emp=$('empAtiva').value; if(!emp)return;
+ const {data,error}=await db().from('lancamentos').select('*').eq('empresa_id',emp).order('data_vencimento');
+ if(error){$('lancMsg').textContent='Erro: '+error.message;return;}
+ lanc=data||[];render();
+}
+function render(){
+ const quit=lanc.filter(l=>l.status==='quitado');
+ const saldo=quit.reduce((s,l)=>s+(l.tipo==='receita'?l.valor_centavos:-l.valor_centavos),0);
+ const rec=lanc.filter(l=>l.status==='pendente'&&l.tipo==='receita').reduce((s,l)=>s+l.valor_centavos,0);
+ const pag=lanc.filter(l=>l.status==='pendente'&&l.tipo==='despesa').reduce((s,l)=>s+l.valor_centavos,0);
+ $('cards').innerHTML=[['Saldo de caixa',saldo],['A receber',rec],['A pagar',pag],['Capital de giro (saldo + a receber − a pagar)',saldo+rec-pag]]
+  .map(([t,v])=>`<div class="card"><small>${t}</small><div class="big ${v<0?'neg':'pos'}">${fmt(v)}</div></div>`).join('');
+ const hoje=new Date();hoje.setHours(0,0,0,0);
+ $('proj').innerHTML=[30,60,90].map(d=>{
+  const limite=new Date(hoje);limite.setDate(limite.getDate()+d);
+  const delta=lanc.filter(l=>l.status==='pendente'&&new Date(l.data_vencimento+'T00:00')<=limite)
+   .reduce((s,l)=>s+(l.tipo==='receita'?l.valor_centavos:-l.valor_centavos),0);
+  const v=saldo+delta;
+  return `<div class="card"><small>Em ${d} dias</small><div class="big ${v<0?'neg':'pos'}">${fmt(v)}</div></div>`;}).join('');
+ $('alert').innerHTML=(saldo+rec-pag)<0?'<p class="neg"><b>Alerta:</b> o caixa projetado fica negativo. Reveja pagamentos e recebimentos.</p>':'<p class="pos">Caixa projetado positivo no período.</p>';
+ $('rows').innerHTML=lanc.map(l=>`<tr><td>${esc(l.descricao)}</td><td>${l.tipo}</td><td>${fmt(l.valor_centavos)}</td><td>${l.data_vencimento.split('-').reverse().join('/')}</td><td>${l.status}</td><td>${l.forma||''}</td><td>${meuPapel==='contador'?'':`<button class="sec" onclick="apagar('${l.id}')">Excluir</button>`}</td></tr>`).join('')||'<tr><td colspan="7">Nenhum lançamento ainda.</td></tr>';
+}
+window.apagar=async id=>{await db().from('lancamentos').delete().eq('id',id);carregarLanc();};
+$('f').onsubmit=async e=>{e.preventDefault();
+ const status=$('status').value;
+ const {error}=await db().from('lancamentos').insert({empresa_id:$('empAtiva').value,tipo:$('tipo').value,descricao:$('desc').value,
+  valor_centavos:Math.round(parseFloat($('valor').value)*100),data_vencimento:$('venc').value,status,
+  data_pagamento_recebimento:status==='quitado'?new Date().toISOString().slice(0,10):null,forma:$('forma').value});
+ $('lancMsg').textContent=error?('Erro: '+error.message):'Lançamento salvo no banco!';
+ if(!error){e.target.reset();carregarLanc();}};
+$('sim').onsubmit=e=>{e.preventDefault();
+ const v=parseFloat($('vendas').value),p=parseFloat($('pct').value),ret=v*p/100;
+ $('simOut').innerHTML=`Com a premissa de <b>${p}%</b>: retenção estimada de <b>${fmt(Math.round(ret*100))}</b> e recebimento de <b>${fmt(Math.round((v-ret)*100))}</b>. Estimativa com premissa informada por você, não é apuração oficial.`;};
+sessao();
+
+async function carregarDocs(){if(!$('empAtiva').value)return;
+ const {data}=await db().from('documentos').select('*').eq('empresa_id',$('empAtiva').value).order('criado_em',{ascending:false});
+ $('docLista').innerHTML=(data||[]).map(d=>`<p>${d.tipo} — ${esc(d.nome_arquivo)} <button class="sec" onclick="abrirDoc(decodeURIComponent('${encodeURIComponent(d.caminho_armazenamento).replace(/'/g,'%27')}'))">Abrir</button></p>`).join('')||'<p class="note">Nenhum documento ainda.</p>';}
+window.abrirDoc=async caminho=>{const {data,error}=await sb.storage.from('nexora-documentos').createSignedUrl(caminho,300);
+ if(error){alert('Erro: '+error.message);return;} window.open(data.signedUrl,'_blank');};
+$('docForm').onsubmit=async e=>{e.preventDefault();if(!$('empAtiva').value){$('docMsg').textContent='Cadastra a empresa primeiro.';return;}
+ const f=$('docArquivo').files[0];if(!f)return;$('docMsg').textContent='Enviando documento...';
+ const caminho=$('empAtiva').value+'/'+Date.now()+'-'+f.name;
+ const up=await sb.storage.from('nexora-documentos').upload(caminho,f);
+ if(up.error){$('docMsg').textContent='Erro no envio: '+up.error.message;return;}
+ const {error}=await db().from('documentos').insert({empresa_id:$('empAtiva').value,tipo:$('docTipo').value,nome_arquivo:f.name,caminho_armazenamento:caminho});
+ $('docMsg').textContent=error?('Erro ao registrar: '+error.message):'Documento salvo na área privada da empresa.';
+ carregarDocs();};
+async function carregarObs(){if(!$('empAtiva').value)return;
+ const {data,error}=await db().from('obrigacoes').select('*').eq('empresa_id',$('empAtiva').value).order('vencimento');
+ if(error){$('obMsg').textContent='Erro: '+error.message;return;}
+ const hoje=new Date();hoje.setHours(0,0,0,0);
+ $('obLista').innerHTML=(data||[]).map(o=>{
+  const dias=Math.round((new Date(o.vencimento+'T00:00')-hoje)/86400000);
+  const aviso=o.status==='pago'?'pago':(dias<0?'vencida há '+(-dias)+' dia(s)':dias===0?'vence hoje':'vence em '+dias+' dia(s)');
+  return `<p><b>${esc(o.titulo)}</b> — ${o.vencimento.split('-').reverse().join('/')}${o.valor_centavos!=null?' — '+fmt(o.valor_centavos):''} — ${aviso}${o.status!=='pago'&&meuPapel!=='contador'?` <button class="sec" onclick="marcarPago('${o.id}')">Marcar pago</button>`:''}</p>`;}).join('')||'<p class="note">Nenhuma obrigação cadastrada.</p>';}
+window.marcarPago=async id=>{await db().from('obrigacoes').update({status:'pago'}).eq('id',id);carregarObs();};
+$('obForm').onsubmit=async e=>{e.preventDefault();if(!$('empAtiva').value){$('obMsg').textContent='Cadastra a empresa primeiro.';return;}
+ const v=$('obValor').value;
+ const {error}=await db().from('obrigacoes').insert({empresa_id:$('empAtiva').value,titulo:$('obTitulo').value,vencimento:$('obVenc').value,valor_centavos:v?Math.round(parseFloat(v)*100):null});
+ $('obMsg').textContent=error?('Erro: '+error.message):'Obrigação cadastrada.';
+ if(!error){e.target.reset();carregarObs();}};
+// ---- Compartilhar com contador (somente leitura) ----
+const codigoConvite=new URLSearchParams(location.search).get('convite');
+async function verificarConvite(logado){
+ if(!codigoConvite)return;
+ $('conviteCard').classList.remove('hide');
+ if(!logado){
+  $('conviteInfo').textContent='Você recebeu um convite para acompanhar uma empresa na NEXORA como contador (somente leitura). Entra ou cria conta com o e-mail convidado e depois aceita aqui.';
+  return;
+ }
+ const {data,error}=await db().rpc('info_convite',{p_codigo:codigoConvite});
+ if(error||!data||!data.length){
+  $('conviteInfo').textContent='Este convite não vale mais (vencido, cancelado ou já usado). Pede um convite novo pro dono da empresa.';
+  $('btnAceitarConvite').classList.add('hide');
+  return;
+ }
+ $('conviteInfo').innerHTML=`Você foi convidado para acompanhar a empresa <b>${esc(data[0].empresa_nome)}</b> como contador (somente leitura). O convite é para o e-mail <b>${esc(data[0].email)}</b> — entra com esse e-mail para aceitar.`;
+}
+$('btnAceitarConvite').onclick=async()=>{
+ const {data}=await sb.auth.getSession();
+ if(!data.session){$('conviteAceiteMsg').textContent='Entra ou cria conta primeiro, com o e-mail convidado.';return;}
+ $('conviteAceiteMsg').textContent='Aceitando convite...';
+ const {data:empresaId,error}=await db().rpc('aceitar_convite',{p_codigo:codigoConvite});
+ if(error){$('conviteAceiteMsg').textContent='Não aceitou: '+error.message;return;}
+ history.replaceState(null,'',location.pathname);
+ $('conviteCard').classList.add('hide');
+ $('empMsg').textContent='Convite aceito! Acesso de contador (somente leitura) liberado.';
+ await carregarEmpresas(empresaId);
+};
+async function sha256Hex(texto){
+ const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(texto));
+ return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function codigoSecreto(){
+ const b=new Uint8Array(32);crypto.getRandomValues(b);
+ return [...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function auditar(acao,tabela,registroId){
+ await db().from('auditoria').insert({empresa_id:$('empAtiva').value,usuario_id:meuId,acao,tabela,registro_id:registroId?String(registroId):null});
+}
+$('conviteForm').onsubmit=async e=>{e.preventDefault();
+ if(meuPapel!=='dono'){$('conviteMsg').textContent='Só o dono convida.';return;}
+ const email=$('conviteEmail').value.trim().toLowerCase();
+ $('conviteMsg').textContent='Gerando convite...';
+ const codigo=codigoSecreto();
+ const {data,error}=await db().from('convites')
+  .insert({empresa_id:$('empAtiva').value,email,papel:'contador',codigo_hash:await sha256Hex(codigo)})
+  .select().single();
+ if(error){$('conviteMsg').textContent='Erro: '+error.message;return;}
+ await auditar('convite_criado','convites',data.id);
+ $('conviteLink').value=location.origin+location.pathname+'?convite='+codigo;
+ $('conviteLinkBox').classList.remove('hide');
+ $('conviteMsg').textContent='Convite gerado para '+email+'. Manda o link abaixo pra ele.';
+ e.target.reset();
+ carregarContador();};
+$('btnCopiarConvite').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('conviteLink').value);
+  $('conviteMsg').textContent='Link copiado!';}
+ catch(_){$('conviteLink').select();document.execCommand('copy');
+  $('conviteMsg').textContent='Link selecionado — aperta Ctrl+C.';}};
+async function carregarContador(){
+ const emp=$('empAtiva').value;if(!emp)return;
+ const m=await db().rpc('listar_membros',{p_empresa:emp});
+ if(m.error){$('membrosLista').innerHTML='<p class="note">Erro: '+esc(m.error.message)+'</p>';}
+ else $('membrosLista').innerHTML=(m.data||[]).map(u=>
+  `<p>${esc(u.email)} — <b>${esc(u.papel)}</b> — desde ${new Date(u.criado_em).toLocaleDateString('pt-BR')}${u.ativo?'':' — <span class="neg">acesso removido</span>'}${u.ativo&&u.papel!=='dono'?` <button class="sec" onclick="removerAcesso('${u.usuario_id}','${esc(u.email)}')">Remover acesso</button>`:''}</p>`).join('')
+  ||'<p class="note">Ninguém ainda.</p>';
+ const c=await db().from('convites').select('*').eq('empresa_id',emp)
+  .is('aceito_em',null).is('cancelado_em',null).order('criado_em',{ascending:false});
+ if(c.error){$('convitesLista').innerHTML='<p class="note">Erro: '+esc(c.error.message)+'</p>';return;}
+ $('convitesLista').innerHTML=(c.data||[]).map(v=>{
+  const vencido=new Date(v.expira_em)<=new Date();
+  return `<p>${esc(v.email)} — ${vencido?'<span class="neg">vencido</span>':'vale até '+new Date(v.expira_em).toLocaleDateString('pt-BR')} <button class="sec" onclick="cancelarConvite('${v.id}')">Cancelar</button></p>`;}).join('')
+  ||'<p class="note">Nenhum convite pendente.</p>';
+}
+window.removerAcesso=async(usuarioId,email)=>{
+ if(!confirm('Remover o acesso de '+email+'? Corta na hora.'))return;
+ const {error}=await db().from('usuarios_empresa').update({ativo:false})
+  .eq('empresa_id',$('empAtiva').value).eq('usuario_id',usuarioId);
+ if(error){$('conviteMsg').textContent='Erro: '+error.message;return;}
+ await auditar('acesso_revogado','usuarios_empresa',usuarioId);
+ $('conviteMsg').textContent='Acesso de '+email+' removido.';
+ carregarContador();};
+window.cancelarConvite=async id=>{
+ const {error}=await db().from('convites').update({cancelado_em:new Date().toISOString()}).eq('id',id);
+ if(error){$('conviteMsg').textContent='Erro: '+error.message;return;}
+ await auditar('convite_cancelado','convites',id);
+ $('conviteMsg').textContent='Convite cancelado.';
+ carregarContador();};
+</script></body></html>
