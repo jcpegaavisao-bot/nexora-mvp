@@ -52,7 +52,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;borde
 <form id="f"><select id="tipo"><option value="receita">Receita</option><option value="despesa">Despesa</option></select>
 <input id="desc" placeholder="Descrição (ex.: fornecedor)" required><input id="valor" type="number" min="0.01" step="0.01" placeholder="Valor R$" required>
 <input id="venc" type="date" required><select id="status"><option value="pendente">Pendente</option><option value="quitado">Pago/Recebido</option></select>
-<select id="forma"><option value="comprovante">Pix</option><option value="cartao">Cartão</option><option value="dinheiro">Dinheiro</option><option value="boleto">Boleto</option><option value="outro">Outro</option></select>
+<select id="forma"><option value="pix">Pix</option><option value="cartao">Cartão</option><option value="dinheiro">Dinheiro</option><option value="boleto">Boleto</option><option value="outro">Outro</option></select>
 <button>Adicionar lançamento</button></form><p class="note" id="lancMsg"></p></section>
 <section class="card"><h2>Lançamentos</h2><div style="overflow:auto"><table><thead><tr><th>Descrição</th><th>Tipo</th><th>Valor</th><th>Vencimento</th><th>Status</th><th>Forma</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <section class="card"><h2>Simulador de split payment <span class="badge">estimativa</span></h2>
